@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reverdissement d'Aguié, Tchadoua et Gangara (Maradi, Niger) – 1999-2026</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.2.1/ol.css">
+  <script src="https://cdn.jsdelivr.net/npm/ol@v10.2.1/dist/ol.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; color: #222; }
+    #app { display: flex; height: 100%; }
+    #panneau { width: 420px; overflow-y: auto; padding: 16px; background: #fafaf7; border-right: 1px solid #ddd; }
+    #carte { flex: 1; position: relative; }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    h2 { font-size: 15px; margin: 18px 0 6px; border-bottom: 1px solid #ddd; padding-bottom: 3px; }
+    .sous-titre { color: #666; margin: 0 0 8px; }
+    label { display: block; margin: 4px 0; cursor: pointer; }
+    select { width: 100%; padding: 3px; }
+    .note { font-size: 12px; color: #555; line-height: 1.45; }
+    .cle { display: flex; gap: 8px; margin: 6px 0; }
+    .cle div { flex: 1; background: #fff; border: 1px solid #e3e3dc; border-radius: 6px; padding: 6px 8px; }
+    .cle b { display: block; font-size: 17px; color: #1a7a3a; }
+    #legende { height: 12px; border-radius: 3px; background: linear-gradient(to right,#a50026,#f46d43,#fee08b,#ffffbf,#d9ef8b,#66bd63,#006837); }
+    .graduations { display: flex; justify-content: space-between; font-size: 11px; color: #555; }
+    .boite-graph { height: 230px; }
+    .ol-popup { position: absolute; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); padding: 10px 12px;
+                border-radius: 6px; border: 1px solid #ccc; bottom: 12px; left: -50px; min-width: 250px; }
+    .ol-popup:after { content: ""; position: absolute; top: 100%; left: 48px; border: 8px solid transparent; border-top-color: #fff; }
+    #popup-fermer { position: absolute; top: 4px; right: 8px; text-decoration: none; color: #888; }
+    table.pop td { padding: 1px 4px; } table.pop td:last-child { text-align: right; font-weight: 600; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="panneau">
+    <h1>Le reverdissement d'Aguié, Tchadoua et Gangara</h1>
+    <p class="sous-titre">Région de Maradi, Niger · NDVI de saison sèche Landsat 1999-2026, pluies CHIRPS, arbres hors forêt</p>
+
+    <div class="cle">
+      <div><b>+0,03</b>NDVI / décennie (hausse brute)</div>
+      <div><b>~50 %</b>de la hausse hors effet de la pluie</div>
+      <div><b>+37 %</b>de hausse hors pluie là où les arbres sont denses</div>
+    </div>
+
+    <h2>Couches</h2>
+    <label><input type="radio" name="tend" value="hp" checked> Tendance hors pluie (2005-2026)</label>
+    <label><input type="radio" name="tend" value="brute"> Tendance brute (2005-2026)</label>
+    <label><input type="radio" name="tend" value="aucune"> Aucune tendance</label>
+    <label>Opacité : <input type="range" id="opacite" min="0" max="1" step="0.05" value="0.8" style="width:100%"></label>
+    <div id="legende"></div>
+    <div class="graduations"><span>−0,05</span><span>0</span><span>+0,05 NDVI / décennie</span></div>
+    <label style="margin-top:8px">Fond :
+      <select id="fond"><option value="osm">OpenStreetMap</option><option value="sat">Imagerie satellite (Esri)</option></select>
+    </label>
+
+    <h2>Série NDVI et pluie</h2>
+    <select id="zone"></select>
+    <div class="boite-graph"><canvas id="graph-serie"></canvas></div>
+    <p class="note">NDVI moyen de saison sèche (novembre-février, ligne) et pluie de la saison précédente (mai-octobre, barres).
+      Points creux : années avec moins de 5 images Landsat, à manier avec prudence. Années 1999-2013 corrigées de +0,013 (écart Landsat 7 / Landsat 8 mesuré sur 2014-2020).</p>
+
+    <h2>Tendance hors pluie selon la densité d'arbres</h2>
+    <div class="boite-graph" style="height:190px"><canvas id="graph-arbres"></canvas></div>
+    <p class="note">205 245 hectares des trois communes. Densité : couronnes de plus de 3 m² par hectare (Tucker et al., 2023).
+      Le lien vient surtout des petites couronnes de 3 à 15 m² (jeunes ligneux), ce qui est cohérent avec la régénération naturelle assistée (RNA).
+      Il s'agit d'une association, pas d'une preuve de cause.</p>
+
+    <h2>Méthode et limites</h2>
+    <p class="note">
+      Composites médians Landsat 5, 7, 8 et 9 (Collection 2), masque de nuages QA_PIXEL ; NDVI de saison sèche, saison où seuls les ligneux restent verts.
+      Pente de Sen et test de Mann-Kendall ; effet de la pluie retiré par régression NDVI ~ pluie CHIRPS v2 de la saison précédente, puis tendance des résidus.
+      Aucune image avant la saison 1999 ; 2011 exclue (2 images). Le changement de capteur en 2014 a été mesuré et corrigé, mais la part « hors pluie » dépend de cette correction.
+      Rayures résiduelles de Landsat 7 visibles par endroits. Limites communales : OCHA / IGNN (2023).<br><br>
+      <b>Sources :</b> USGS Landsat Collection 2 ; CHIRPS v2 (Climate Hazards Center) ; Tucker et al. (2023), <i>Nature</i> 615 ;
+      Brandt et al. (2020), <i>Nature</i> 587 ; Mamadou Boureima et al. (2019), IJBCS 13(6) ; Baggnian et al. (2021), Rev. Mar. Sci. Agron. Vét. 9(1) ; OCHA / HDX.
+    </p>
+  </div>
+
+  <div id="carte">
+    <div id="popup" class="ol-popup"><a href="#" id="popup-fermer">✕</a><div id="popup-contenu"></div></div>
+  </div>
+</div>
+
+<script>
+// ---------- Emprise des images de tendance (EPSG:4326) ----------
+const EMPRISE = [7.2917723317898755, 13.107248767312306, 8.061572331789876, 13.862048767312306];
+
+const fondOSM = new ol.layer.Tile({ source: new ol.source.OSM() });
+const fondSat = new ol.layer.Tile({ visible: false, source: new ol.source.XYZ({
+  url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  attributions: "Imagerie © Esri, Maxar, Earthstar Geographics", maxZoom: 19 }) });
+
+function coucheTendance(fichier, visible) {
+  return new ol.layer.Image({
+    visible: visible, opacity: 0.8,
+    source: new ol.source.ImageStatic({ url: fichier, imageExtent: EMPRISE, projection: "EPSG:4326",
+      attributions: "Tendances : Landsat (USGS), CHIRPS" })
+  });
+}
+const tendHP = coucheTendance("data/tendance_hors_pluie.png", true);
+const tendBrute = coucheTendance("data/tendance_brute.png", false);
+
+const communes = new ol.layer.Vector({
+  source: new ol.source.Vector({ url: "data/communes.geojson", format: new ol.format.GeoJSON() }),
+  style: f => new ol.style.Style({
+    stroke: new ol.style.Stroke({ color: "#111", width: 2 }),
+    fill: new ol.style.Fill({ color: "rgba(0,0,0,0)" }),
+    text: new ol.style.Text({ text: f.get("commune"), font: "bold 14px Segoe UI, Arial",
+      fill: new ol.style.Fill({ color: "#111" }), stroke: new ol.style.Stroke({ color: "#fff", width: 3 }) })
+  })
+});
+const villages = new ol.layer.Vector({
+  source: new ol.source.Vector({ url: "data/villages.geojson", format: new ol.format.GeoJSON() }),
+  style: f => new ol.style.Style({
+    image: new ol.style.Circle({ radius: 5, fill: new ol.style.Fill({ color: "#c00" }), stroke: new ol.style.Stroke({ color: "#fff", width: 1.5 }) }),
+    text: new ol.style.Text({ text: f.get("nom"), offsetY: -12, font: "12px Segoe UI, Arial",
+      stroke: new ol.style.Stroke({ color: "#fff", width: 3 }) })
+  })
+});
+
+const popup = new ol.Overlay({ element: document.getElementById("popup"), autoPan: { animation: { duration: 250 } } });
+const carte = new ol.Map({
+  target: "carte",
+  layers: [fondOSM, fondSat, tendBrute, tendHP, communes, villages],
+  overlays: [popup],
+  view: new ol.View({ center: ol.proj.fromLonLat([7.68, 13.48]), zoom: 10 })
+});
+communes.getSource().on("featuresloadend", () =>
+  carte.getView().fit(communes.getSource().getExtent(), { padding: [40, 40, 40, 40] }));
+
+// ---------- Contrôles ----------
+document.querySelectorAll("input[name=tend]").forEach(r => r.onchange = e => {
+  tendHP.setVisible(e.target.value === "hp");
+  tendBrute.setVisible(e.target.value === "brute");
+});
+document.getElementById("opacite").oninput = e => { tendHP.setOpacity(+e.target.value); tendBrute.setOpacity(+e.target.value); };
+document.getElementById("fond").onchange = e => { fondOSM.setVisible(e.target.value === "osm"); fondSat.setVisible(e.target.value === "sat"); };
+
+// ---------- Fenêtre contextuelle ----------
+const fmt = (x, d = 0) => Number(x).toLocaleString("fr-CA", { minimumFractionDigits: d, maximumFractionDigits: d });
+carte.on("singleclick", evt => {
+  const f = carte.forEachFeatureAtPixel(evt.pixel, f => f, { layerFilter: l => l === communes });
+  if (!f) { popup.setPosition(undefined); return; }
+  const p = f.getProperties();
+  document.getElementById("popup-contenu").innerHTML = `
+    <b>${p.commune}</b> <span style="color:#666">(département de ${p.departement})</span>
+    <table class="pop">
+      <tr><td>Superficie</td><td>${fmt(p.superficie_km2)} km²</td></tr>
+      <tr><td>Arbres (couronnes &gt; 3 m²)</td><td>${fmt(p.arbres)}</td></tr>
+      <tr><td>Densité / couvert</td><td>${fmt(p.arbres_ha, 1)} /ha · ${fmt(p.couvert_pct, 1)} %</td></tr>
+      <tr><td>Pluie mai-oct. 1981-2010 → 2011-2025</td><td>${p.pluie_1981_2010} → ${p.pluie_2011_2025} mm</td></tr>
+      <tr><td>Tendance brute du NDVI</td><td>+${fmt(p.pente_brute, 3)} / déc.</td></tr>
+      <tr><td>Tendance hors pluie</td><td>+${fmt(p.pente_hors_pluie, 3)} / déc. (p = ${fmt(p.p_hors_pluie, 3)})</td></tr>
+    </table>`;
+  popup.setPosition(evt.coordinate);
+  choisirZone(p.commune);
+});
+document.getElementById("popup-fermer").onclick = e => { e.preventDefault(); popup.setPosition(undefined); };
+
+// ---------- Graphique série NDVI + pluie ----------
+let donnees = [], graphSerie = null;
+function choisirZone(z) {
+  const sel = document.getElementById("zone"); sel.value = z;
+  const d = donnees.filter(x => x.zone === z).sort((a, b) => a.annee - b.annee);
+  const ans = d.map(x => x.annee);
+  const cfg = {
+    data: { labels: ans, datasets: [
+      { type: "line", label: "NDVI de saison sèche", data: d.map(x => x.ndvi), yAxisID: "y",
+        borderColor: "#1a7a3a", backgroundColor: "#1a7a3a", tension: 0.2,
+        pointRadius: 3, pointBackgroundColor: d.map(x => x.nb >= 5 ? "#1a7a3a" : "#fff") },
+      { type: "bar", label: "Pluie saison précédente (mm)", data: d.map(x => x.pluie), yAxisID: "y2",
+        backgroundColor: "rgba(70,130,200,0.35)" }
+    ]},
+    options: { maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: { y: { title: { display: true, text: "NDVI" } },
+                y2: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "mm" } } } }
+  };
+  if (graphSerie) graphSerie.destroy();
+  graphSerie = new Chart(document.getElementById("graph-serie"), cfg);
+}
+fetch("data/serie.csv").then(r => r.text()).then(t => {
+  const l = t.trim().split(/\r?\n/); const h = l.shift().split(",");
+  const i = k => h.indexOf(k);
+  donnees = l.map(s => s.split(",")).map(v => ({ zone: v[i("zone")], annee: +v[i("annee")], nb: +v[i("nb_images")],
+    ndvi: +v[i("ndvi_corrige")], pluie: v[i("pluie")] === "" ? null : +v[i("pluie")] }));
+  const zones = [...new Set(donnees.map(x => x.zone))];
+  const sel = document.getElementById("zone");
+  zones.forEach(z => sel.insertAdjacentHTML("beforeend", `<option>${z}</option>`));
+  sel.onchange = e => choisirZone(e.target.value);
+  choisirZone(zones[0]);
+});
+
+// ---------- Graphique tendance selon la densité d'arbres ----------
+new Chart(document.getElementById("graph-arbres"), {
+  type: "bar",
+  data: { labels: ["0-5", "5-10", "10-20", "20-30", "30-50", "> 50"],
+          datasets: [{ label: "Tendance hors pluie (médiane, NDVI / décennie)",
+                       data: [0.0153, 0.0155, 0.0167, 0.0181, 0.0193, 0.0209], backgroundColor: "#66bd63" }] },
+  options: { maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } },
+    scales: { x: { title: { display: true, text: "Arbres par hectare" } }, y: { beginAtZero: true } } }
+});
+</script>
+</body>
+</html>

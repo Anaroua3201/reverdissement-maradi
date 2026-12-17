@@ -30,6 +30,14 @@
     .ol-popup:after { content: ""; position: absolute; top: 100%; left: 48px; border: 8px solid transparent; border-top-color: #fff; }
     #popup-fermer { position: absolute; top: 4px; right: 8px; text-decoration: none; color: #888; }
     table.pop td { padding: 1px 4px; } table.pop td:last-child { text-align: right; font-weight: 600; }
+
+    /* Téléphone : carte en haut, panneau en dessous */
+    @media (max-width: 760px) {
+      #app { flex-direction: column; }
+      #carte { order: -1; flex: none; height: 55vh; }
+      #panneau { width: 100%; flex: 1; border-right: none; border-top: 1px solid #ddd; padding: 12px; }
+      .ol-popup { min-width: 200px; }
+    }
   </style>
 </head>
 <body>
